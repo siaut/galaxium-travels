@@ -10,6 +10,12 @@ class FlightOut(BaseModel):
     arrival_time: str
     price: int
     seats_available: int
+    economy_price: int = 0
+    business_price: int = 0
+    galaxium_price: int = 0
+    economy_seats_available: int = 0
+    business_seats_available: int = 0
+    galaxium_seats_available: int = 0
 
     class Config:
         from_attributes = True
@@ -19,6 +25,7 @@ class BookingRequest(BaseModel):
     user_id: int
     name: str
     flight_id: int
+    seat_class: Optional[str] = "economy"
 
 
 class BookingOut(BaseModel):
@@ -27,6 +34,8 @@ class BookingOut(BaseModel):
     flight_id: int
     status: str
     booking_time: str
+    seat_class: str = "economy"
+    price: int = 0
 
     class Config:
         from_attributes = True

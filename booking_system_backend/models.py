@@ -16,8 +16,14 @@ class Flight(Base):
     destination = Column(String, nullable=False)
     departure_time = Column(String, nullable=False)
     arrival_time = Column(String, nullable=False)
-    price = Column(Integer, nullable=False)
-    seats_available = Column(Integer, nullable=False)
+    price = Column(Integer, nullable=False, default=0)
+    seats_available = Column(Integer, nullable=False, default=0)
+    economy_price = Column(Integer, nullable=False, default=0)
+    business_price = Column(Integer, nullable=False, default=0)
+    galaxium_price = Column(Integer, nullable=False, default=0)
+    economy_seats_available = Column(Integer, nullable=False, default=0)
+    business_seats_available = Column(Integer, nullable=False, default=0)
+    galaxium_seats_available = Column(Integer, nullable=False, default=0)
 
 class Booking(Base):
     __tablename__ = 'bookings'
@@ -25,4 +31,6 @@ class Booking(Base):
     user_id = Column(Integer, ForeignKey('users.user_id'), nullable=False)
     flight_id = Column(Integer, ForeignKey('flights.flight_id'), nullable=False)
     status = Column(String, nullable=False)
-    booking_time = Column(String, nullable=False) 
+    booking_time = Column(String, nullable=False)
+    seat_class = Column(String, nullable=False, default="economy")
+    price = Column(Integer, nullable=False, default=0)

@@ -1,6 +1,6 @@
 import type { Flight } from '../../types';
 import { Card, Button } from '../common';
-import { Plane, Clock, DollarSign, Users } from 'lucide-react';
+import { Plane, Clock, DollarSign, Users, Sparkles, Shield, Crown } from 'lucide-react';
 import { formatCurrency, formatDate, formatTime, calculateDuration } from '../../utils/formatters';
 import { motion } from 'framer-motion';
 
@@ -12,6 +12,14 @@ interface FlightCardProps {
 export const FlightCard = ({ flight, onBook }: FlightCardProps) => {
   const isLowSeats = flight.seats_available <= 2;
   const isSoldOut = flight.seats_available === 0;
+
+  const economyPrice = flight.economy_price || flight.price;
+  const businessPrice = flight.business_price || Math.round(flight.price * 1.5);
+  const galaxiumPrice = flight.galaxium_price || Math.round(flight.price * 2.5);
+
+  const economySeats = flight.economy_seats_available ?? flight.seats_available;
+  const businessSeats = flight.business_seats_available ?? 0;
+  const galaxiumSeats = flight.galaxium_seats_available ?? 0;
 
   return (
     <motion.div
@@ -39,7 +47,7 @@ export const FlightCard = ({ flight, onBook }: FlightCardProps) => {
         </div>
 
         {/* Flight Details */}
-        <div className="space-y-3 mb-6 flex-1">
+        <div className="space-y-4 mb-6 flex-1">
           {/* Departure & Arrival */}
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -70,21 +78,72 @@ export const FlightCard = ({ flight, onBook }: FlightCardProps) => {
             </span>
           </div>
 
-          {/* Price */}
-          <div className="flex items-center gap-2">
-            <DollarSign size={16} className="text-alien-green" />
-            <span className="text-2xl font-bold text-star-white">
-              {formatCurrency(flight.price)}
-            </span>
-            <span className="text-sm text-star-white/60">per seat</span>
+          {/* Seat Classes Tier Summary */}
+          <div className="pt-2 border-t border-white/10">
+            <p className="text-xs font-semibold text-star-white/70 mb-2 uppercase tracking-wider">
+              Classes & Pricing
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {/* Economy */}
+              <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-center">
+                <div className="flex items-center justify-center gap-1 text-xs text-blue-400 font-medium mb-1">
+                  <Shield size={12} />
+                  <span>Economy</span>
+                </div>
+                <p className="text-xs font-bold text-star-white">
+                  {formatCurrency(economyPrice)}
+                </p>
+                <p className={`text-[10px] mt-0.5 ${economySeats > 0 ? 'text-star-white/60' : 'text-red-400 font-semibold'}`}>
+                  {economySeats > 0 ? `${economySeats} left` : 'Sold out'}
+                </p>
+              </div>
+
+              {/* Business */}
+              <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-center">
+                <div className="flex items-center justify-center gap-1 text-xs text-purple-400 font-medium mb-1">
+                  <Sparkles size={12} />
+                  <span>Business</span>
+                </div>
+                <p className="text-xs font-bold text-star-white">
+                  {formatCurrency(businessPrice)}
+                </p>
+                <p className={`text-[10px] mt-0.5 ${businessSeats > 0 ? 'text-star-white/60' : 'text-red-400 font-semibold'}`}>
+                  {businessSeats > 0 ? `${businessSeats} left` : 'Sold out'}
+                </p>
+              </div>
+
+              {/* Galaxium */}
+              <div className="p-2 rounded-lg bg-white/5 border border-white/10 text-center">
+                <div className="flex items-center justify-center gap-1 text-xs text-amber-400 font-medium mb-1">
+                  <Crown size={12} />
+                  <span>Galaxium</span>
+                </div>
+                <p className="text-xs font-bold text-star-white">
+                  {formatCurrency(galaxiumPrice)}
+                </p>
+                <p className={`text-[10px] mt-0.5 ${galaxiumSeats > 0 ? 'text-star-white/60' : 'text-red-400 font-semibold'}`}>
+                  {galaxiumSeats > 0 ? `${galaxiumSeats} left` : 'Sold out'}
+                </p>
+              </div>
+            </div>
           </div>
 
-          {/* Seats Available */}
-          <div className="flex items-center gap-2">
-            <Users size={16} className={isLowSeats ? 'text-solar-orange' : 'text-star-white/70'} />
-            <span className={`text-sm ${isLowSeats ? 'text-solar-orange font-semibold' : 'text-star-white/70'}`}>
-              {isSoldOut ? 'Sold Out' : `${flight.seats_available} seats available`}
-            </span>
+          {/* Starting Price & Total Seats Available */}
+          <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center gap-1">
+              <DollarSign size={16} className="text-alien-green" />
+              <span className="text-xs text-star-white/60">From</span>
+              <span className="text-xl font-bold text-star-white">
+                {formatCurrency(economyPrice)}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Users size={16} className={isLowSeats ? 'text-solar-orange' : 'text-star-white/70'} />
+              <span className={`text-xs ${isLowSeats ? 'text-solar-orange font-semibold' : 'text-star-white/70'}`}>
+                {isSoldOut ? 'Sold Out' : `${flight.seats_available} total seats`}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -94,7 +153,7 @@ export const FlightCard = ({ flight, onBook }: FlightCardProps) => {
           disabled={isSoldOut}
           className="w-full"
         >
-          {isSoldOut ? 'Sold Out' : 'Book Now'}
+          {isSoldOut ? 'Sold Out' : 'Select Class & Book'}
         </Button>
       </Card>
     </motion.div>

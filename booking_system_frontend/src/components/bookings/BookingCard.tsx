@@ -1,6 +1,6 @@
-import type { Booking, Flight } from '../../types';
+import type { Booking, Flight, SeatClass } from '../../types';
 import { Card, Button } from '../common';
-import { Plane, Calendar, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { Plane, Calendar, CheckCircle, XCircle, Clock, Shield, Sparkles, Crown } from 'lucide-react';
 import { formatDate, formatCurrency } from '../../utils/formatters';
 import { motion } from 'framer-motion';
 
@@ -11,7 +11,35 @@ interface BookingCardProps {
   isCancelling?: boolean;
 }
 
+const getClassBadge = (seatClass?: SeatClass) => {
+  const normalized = (seatClass || 'economy').toLowerCase() as SeatClass;
+  switch (normalized) {
+    case 'galaxium':
+      return {
+        name: 'Galaxium Class',
+        icon: Crown,
+        className: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      };
+    case 'business':
+      return {
+        name: 'Business Class',
+        icon: Sparkles,
+        className: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+      };
+    case 'economy':
+    default:
+      return {
+        name: 'Economy Class',
+        icon: Shield,
+        className: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+      };
+  }
+};
+
 export const BookingCard = ({ booking, flight, onCancel, isCancelling }: BookingCardProps) => {
+  const classBadge = getClassBadge(booking.seat_class);
+  const ClassIcon = classBadge.icon;
+  const bookingPrice = booking.price || flight?.price || 0;
   const getStatusIcon = () => {
     switch (booking.status) {
       case 'booked':
@@ -64,6 +92,12 @@ export const BookingCard = ({ booking, flight, onCancel, isCancelling }: Booking
               </div>
             </div>
           </div>
+
+          {/* Seat Class Badge */}
+          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${classBadge.className}`}>
+            <ClassIcon size={13} />
+            <span>{classBadge.name}</span>
+          </div>
         </div>
 
         {/* Flight Details */}
@@ -92,9 +126,9 @@ export const BookingCard = ({ booking, flight, onCancel, isCancelling }: Booking
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-white/10">
-              <span className="text-sm text-star-white/60">Price</span>
+              <span className="text-sm text-star-white/60">Price Paid</span>
               <span className="text-lg font-bold text-star-white">
-                {formatCurrency(flight.price)}
+                {formatCurrency(bookingPrice)}
               </span>
             </div>
           </div>

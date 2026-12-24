@@ -4,8 +4,8 @@ from models import User, Flight, Booking
 from schemas import BookingOut, ErrorResponse
 
 
-def book_flight(db: Session, user_id: int, name: str, flight_id: int) -> BookingOut | ErrorResponse:
-    """Book a seat on a specific flight for a user."""
+def book_flight(db: Session, user_id: int, name: str, flight_id: int, seat_class: str = "economy") -> BookingOut | ErrorResponse:
+    """Book a seat on a specific flight for a user in a given seat class (economy, business, galaxium)."""
     # Check flight exists
     flight = db.query(Flight).filter(Flight.flight_id == flight_id).first()
     if not flight:
@@ -15,13 +15,50 @@ def book_flight(db: Session, user_id: int, name: str, flight_id: int) -> Booking
             details=f"The specified flight_id {flight_id} does not exist in our system. Please check the flight_id or use list_flights to see available flights."
         )
 
-    # Check seats available
-    if flight.seats_available < 1:
+    # Validate seat class
+    normalized_class = (seat_class or "economy").strip().lower()
+    valid_classes = ["economy", "business", "galaxium"]
+    if normalized_class not in valid_classes:
         return ErrorResponse(
-            error="No seats available",
-            error_code="NO_SEATS_AVAILABLE",
-            details="The flight is fully booked. Please check other flights or try again later if seats become available."
+            error="Invalid seat class",
+            error_code="INVALID_SEAT_CLASS",
+            details=f"Seat class '{seat_class}' is invalid. Please select from: economy, business, galaxium."
         )
+
+    # Check seats available and determine price
+    has_class_quotas = (
+        flight.economy_seats_available > 0 or
+        flight.business_seats_available > 0 or
+        flight.galaxium_seats_available > 0
+    )
+
+    if normalized_class == "economy":
+        available = flight.economy_seats_available if has_class_quotas else flight.seats_available
+        if available < 1:
+            return ErrorResponse(
+                error="No seats available in Economy class",
+                error_code="NO_SEATS_AVAILABLE",
+                details="There are no remaining Economy class seats on this flight. Please choose another class or flight."
+            )
+        price = flight.economy_price if flight.economy_price > 0 else flight.price
+    elif normalized_class == "business":
+        available = flight.business_seats_available
+        if available < 1:
+            return ErrorResponse(
+                error="No seats available in Business class",
+                error_code="NO_SEATS_AVAILABLE",
+                details="There are no remaining Business class seats on this flight. Please choose another class or flight."
+            )
+        price = flight.business_price if flight.business_price > 0 else int(flight.price * 1.5)
+    elif normalized_class == "galaxium":
+        available = flight.galaxium_seats_available
+        if available < 1:
+            return ErrorResponse(
+                error="No seats available in Galaxium class",
+                error_code="NO_SEATS_AVAILABLE",
+                details="There are no remaining Galaxium class seats on this flight. Please choose another class or flight."
+            )
+        price = flight.galaxium_price if flight.galaxium_price > 0 else int(flight.price * 2.5)
 
     # Check user exists and name matches
     user = db.query(User).filter(User.user_id == user_id, User.name == name).first()
@@ -40,13 +77,28 @@ def book_flight(db: Session, user_id: int, name: str, flight_id: int) -> Booking
                 details=f"User with ID {user_id} is not registered in our system. The user might need to register first, or you may need to check if the user_id is correct."
             )
 
+    # Decrement seats
+    if normalized_class == "economy":
+        if flight.economy_seats_available > 0:
+            flight.economy_seats_available -= 1
+    elif normalized_class == "business":
+        if flight.business_seats_available > 0:
+            flight.business_seats_available -= 1
+    elif normalized_class == "galaxium":
+        if flight.galaxium_seats_available > 0:
+            flight.galaxium_seats_available -= 1
+
+    if flight.seats_available > 0:
+        flight.seats_available -= 1
+
     # Create booking
-    flight.seats_available -= 1
     new_booking = Booking(
         user_id=user_id,
         flight_id=flight_id,
         status="booked",
-        booking_time=datetime.utcnow().isoformat()
+        booking_time=datetime.utcnow().isoformat(),
+        seat_class=normalized_class,
+        price=price
     )
     db.add(new_booking)
     db.commit()
@@ -75,6 +127,13 @@ def cancel_booking(db: Session, booking_id: int) -> BookingOut | ErrorResponse:
     flight = db.query(Flight).filter(Flight.flight_id == booking.flight_id).first()
     if flight:
         flight.seats_available += 1
+        seat_class = (booking.seat_class or "economy").lower()
+        if seat_class == "business":
+            flight.business_seats_available += 1
+        elif seat_class == "galaxium":
+            flight.galaxium_seats_available += 1
+        else:
+            flight.economy_seats_available += 1
 
     booking.status = "cancelled"
     db.commit()

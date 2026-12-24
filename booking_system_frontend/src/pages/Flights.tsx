@@ -41,17 +41,24 @@ export const Flights = () => {
     setFilteredFlights(filtered);
   }, [searchTerm, flights]);
 
-  const loadFlights = async () => {
+  const loadFlights = async (retries = 3, delayMs = 1000): Promise<void> => {
     setIsLoading(true);
-    try {
-      const data = await getFlights();
-      setFlights(data);
-      setFilteredFlights(data);
-    } catch (error: any) {
-      toast.error('Failed to load flights');
-      console.error(error);
-    } finally {
-      setIsLoading(false);
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        const data = await getFlights();
+        setFlights(data);
+        setFilteredFlights(data);
+        setIsLoading(false);
+        return;
+      } catch (error: any) {
+        if (attempt < retries) {
+          await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
+        } else {
+          toast.error('Failed to load flights after multiple attempts');
+          console.error(error);
+          setIsLoading(false);
+        }
+      }
     }
   };
 
@@ -170,5 +177,3 @@ export const Flights = () => {
     </div>
   );
 };
-
-// Made with Bob

@@ -265,3 +265,131 @@ class TestBookingService:
         """Test getting bookings when user has none."""
         result = booking.get_bookings(db_session, 999)
         assert result == []
+
+    def test_book_flight_specific_seat_classes(self, db_session):
+        """Test booking flights in Economy, Business, and Galaxium classes."""
+        db_session.add(User(name="Test User", email="test@example.com"))
+        db_session.add(Flight(
+            origin="Earth",
+            destination="Mars",
+            departure_time="2099-01-01T09:00:00Z",
+            arrival_time="2099-01-01T17:00:00Z",
+            price=1000000,
+            seats_available=14,
+            economy_price=1000000,
+            business_price=1500000,
+            galaxium_price=2500000,
+            economy_seats_available=8,
+            business_seats_available=4,
+            galaxium_seats_available=2,
+        ))
+        db_session.commit()
+
+        user_obj = db_session.query(User).first()
+        flight_obj = db_session.query(Flight).first()
+
+        # Book Business class
+        res_biz = booking.book_flight(db_session, user_obj.user_id, "Test User", flight_obj.flight_id, "business")
+        assert res_biz.status == "booked"
+        assert res_biz.seat_class == "business"
+        assert res_biz.price == 1500000
+
+        db_session.refresh(flight_obj)
+        assert flight_obj.business_seats_available == 3
+        assert flight_obj.seats_available == 13
+
+        # Book Galaxium class
+        res_gal = booking.book_flight(db_session, user_obj.user_id, "Test User", flight_obj.flight_id, "galaxium")
+        assert res_gal.status == "booked"
+        assert res_gal.seat_class == "galaxium"
+        assert res_gal.price == 2500000
+
+        db_session.refresh(flight_obj)
+        assert flight_obj.galaxium_seats_available == 1
+        assert flight_obj.seats_available == 12
+
+    def test_book_flight_class_sold_out(self, db_session):
+        """Test booking when a specific class is sold out."""
+        db_session.add(User(name="Test User", email="test@example.com"))
+        db_session.add(Flight(
+            origin="Earth",
+            destination="Mars",
+            departure_time="2099-01-01T09:00:00Z",
+            arrival_time="2099-01-01T17:00:00Z",
+            price=1000000,
+            seats_available=5,
+            economy_price=1000000,
+            business_price=1500000,
+            galaxium_price=2500000,
+            economy_seats_available=5,
+            business_seats_available=0,
+            galaxium_seats_available=0,
+        ))
+        db_session.commit()
+
+        user_obj = db_session.query(User).first()
+        flight_obj = db_session.query(Flight).first()
+
+        res = booking.book_flight(db_session, user_obj.user_id, "Test User", flight_obj.flight_id, "business")
+        assert isinstance(res, ErrorResponse)
+        assert res.error_code == "NO_SEATS_AVAILABLE"
+
+    def test_book_flight_invalid_seat_class(self, db_session):
+        """Test booking with an invalid seat class."""
+        db_session.add(User(name="Test User", email="test@example.com"))
+        db_session.add(Flight(
+            origin="Earth",
+            destination="Mars",
+            departure_time="2099-01-01T09:00:00Z",
+            arrival_time="2099-01-01T17:00:00Z",
+            price=1000000,
+            seats_available=5,
+        ))
+        db_session.commit()
+
+        user_obj = db_session.query(User).first()
+        flight_obj = db_session.query(Flight).first()
+
+        res = booking.book_flight(db_session, user_obj.user_id, "Test User", flight_obj.flight_id, "first_class")
+        assert isinstance(res, ErrorResponse)
+        assert res.error_code == "INVALID_SEAT_CLASS"
+
+    def test_cancel_booking_restores_class_seat(self, db_session):
+        """Test cancelling a booking restores the specific class seat count."""
+        db_session.add(User(name="Test User", email="test@example.com"))
+        db_session.add(Flight(
+            origin="Earth",
+            destination="Mars",
+            departure_time="2099-01-01T09:00:00Z",
+            arrival_time="2099-01-01T17:00:00Z",
+            price=1000000,
+            seats_available=13,
+            economy_price=1000000,
+            business_price=1500000,
+            galaxium_price=2500000,
+            economy_seats_available=8,
+            business_seats_available=3,
+            galaxium_seats_available=2,
+        ))
+        db_session.commit()
+
+        user_obj = db_session.query(User).first()
+        flight_obj = db_session.query(Flight).first()
+
+        db_session.add(Booking(
+            user_id=user_obj.user_id,
+            flight_id=flight_obj.flight_id,
+            status="booked",
+            booking_time="2099-01-01T10:00:00Z",
+            seat_class="business",
+            price=1500000,
+        ))
+        db_session.commit()
+
+        booking_obj = db_session.query(Booking).first()
+        result = booking.cancel_booking(db_session, booking_obj.booking_id)
+
+        assert result.status == "cancelled"
+        db_session.refresh(flight_obj)
+        assert flight_obj.business_seats_available == 4
+        assert flight_obj.seats_available == 14
